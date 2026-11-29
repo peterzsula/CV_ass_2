@@ -1,0 +1,31 @@
+﻿Dataset exists: True
+device: cuda | torch 2.14.1+cu130 | workers 0
+train (45000, 3, 32, 32) val (5000, 3, 32, 32) test (10000, 3, 32, 32)
+per-class counts train/val/test: [4500 4500 4500 4500 4500 4500 4500 4500 4500 4500] [500 500 500 500 500 500 500 500 500 500] [1000 1000 1000 1000 1000 1000 1000 1000 1000 1000]
+['airplane', 'automobile', 'bird', 'cat', 'deer', 'dog', 'frog', 'horse', 'ship', 'truck']
+CIFAR mean/std: [0.4913 0.482  0.4464] [0.2471 0.2436 0.2615]
+{'machine': 'gpu-laptop', 'platform': 'Windows-10-10.0.26300-SP0', 'cpu': 'AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD', 'cpu_threads': 16, 'torch_threads': 8, 'ram_total_gb': 16.5, 'torch': '2.14.1+cu130', 'device': 'cuda', 'gpu': 'NVIDIA GeForce RTX 3050 Laptop GPU', 'vram_total_gb': 4.3}
+loaded vit_tiny_patch16_224.augreg_in21k_ft_in1k: new params = ['head.weight', 'head.bias']
+full {'params_total': 5526346, 'params_trainable': 5526346}
+python.exe : C:\Users\vivobook\Desktop\CV_ass2\train_vit_tiny.py:223: UserWarning: Detected call of 
+`lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite 
+order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first 
+value of the learning rate schedule. See more details at 
+https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+At line:1 char:371
++ ... ARNING="1"; & C:\Users\vivobook\.venvs\cv-cuda\Scripts\python.exe -u  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (C:\Users\vivobo...t-learning-rate:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  if sched is not None and getattr(sched, "_per_step", False): sched.step()
+{'epoch': 1, 'train_loss': 0.3436, 'train_acc': 0.9218, 'val_acc': 0.9526, 'epoch_seconds': 127.5295, 'train_img_per_s': 352.8594, 'peak_ram_gb': 1.8805, 'peak_vram_gb': 1.7589}
+{'epoch': 2, 'train_loss': 0.1155, 'train_acc': 0.961, 'val_acc': 0.9648, 'epoch_seconds': 126.7567, 'train_img_per_s': 355.011, 'peak_ram_gb': 1.9776, 'peak_vram_gb': 1.7589}
+{'epoch': 3, 'train_loss': 0.0511, 'train_acc': 0.9818, 'val_acc': 0.9692, 'epoch_seconds': 128.4011, 'train_img_per_s': 350.4644, 'peak_ram_gb': 1.9781, 'peak_vram_gb': 1.7589}
+color σ=0.0   acc=0.9741
+gray  σ=0.0   acc=0.8947
+color σ=0.02  acc=0.9598
+color σ=0.05  acc=0.8539
+color σ=0.1   acc=0.4717
+color σ=0.2   acc=0.1556
+saved results/vit_ti16_in21k_full_224_gpu-laptop.json

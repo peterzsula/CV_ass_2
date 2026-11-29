@@ -1,0 +1,227 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\title{Computer Vision -- Assignment 2\\[2pt]
+\large Transfer learning with a pretrained Vision Transformer (ViT-Ti/16) on CIFAR-10,\\
+compared with a ResNet-18 trained from scratch}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{The Vision Transformer paper}
+
+Dosovitskiy et al., \emph{``An Image is Worth $16\times16$ Words: Transformers for Image Recognition at Scale''} (ICLR 2021)
+showed that a standard Transformer encoder, taken almost unchanged from NLP, can classify images as well as
+state-of-the-art convolutional networks, provided it is pre-trained on enough data.
+
+\paragraph{Architecture.} An image $x\in\mathbb{R}^{H\times W\times C}$ is cut into $N=HW/P^2$ non-overlapping
+patches of size $P\times P$. Every patch is flattened and linearly projected to a $D$-dimensional token
+(the ``word''). A learnable \texttt{[CLS]} token is prepended and learnable position embeddings are added:
+\begin{align}
+z_0 &= [x_{\text{cls}};\, x_p^1E;\, \dots;\, x_p^NE] + E_{\text{pos}}, \\
+z'_\ell &= \mathrm{MSA}(\mathrm{LN}(z_{\ell-1})) + z_{\ell-1}, \qquad \ell=1,\dots,L,\\
+z_\ell &= \mathrm{MLP}(\mathrm{LN}(z'_\ell)) + z'_\ell, \\
+y &= \mathrm{LN}(z_L^0).
+\end{align}
+Each of the $L$ encoder layers applies multi-head self-attention (MSA) and a two-layer GELU MLP, each preceded by
+LayerNorm and wrapped in a residual connection. The final \texttt{[CLS]} representation $y$ is fed to a linear
+classification head. Because every token can attend to every other token from the first layer on, the model has a
+global receptive field, but it lacks the inductive biases of CNNs (locality, translation equivariance).
+
+\paragraph{Main findings.} (i) Trained from scratch on mid-sized data such as ImageNet-1k, ViTs are \emph{worse}
+than comparable ResNets, because the missing inductive biases must be learned from data.
+(ii) When pre-trained on large datasets (ImageNet-21k, 14M images; JFT-300M) and then fine-tuned, ViTs match or
+beat the best CNNs while needing less pre-training compute. (iii) For transfer, the paper replaces the pre-training
+head with a zero-initialised $D\times K$ layer, fine-tunes with SGD (momentum 0.9, no weight decay, cosine schedule),
+and fine-tunes at a resolution at least as high as during pre-training, keeping the patch size and interpolating
+the position embeddings if the grid changes.
+
+\section{Pretrained weights and fine-tuning}
+
+\subsection{Model and pretrained weights}
+We use the smallest standard ViT, \textbf{ViT-Ti/16}: patch size 16, embedding dimension $D=192$, $L=12$ layers,
+3 attention heads, MLP hidden size 768, 5.53\,M parameters. At $224\times224$ input this gives a $14\times14$ grid,
+i.e.\ 196 patch tokens plus the \texttt{[CLS]} token.
+
+The model is implemented from scratch in our own code (\texttt{train\_vit\_tiny.py}), following the equations above;
+parameter names match the \texttt{timm} library, so public weights load directly into our class. \texttt{timm} is used
+only to download the checkpoint \texttt{vit\_tiny\_patch16\_224.augreg\_in21k\_ft\_in1k} from Google's
+\emph{AugReg} release (Steiner et al., 2022): it was pre-trained on ImageNet-21k and then fine-tuned on ImageNet-1k at
+224\,px. These weights solve a 1000-class ImageNet problem, so they cannot classify CIFAR-10 directly. We therefore
+\begin{itemize}
+  \item load all backbone weights (patch embedding, position embeddings, \texttt{[CLS]} token, 12 encoder blocks, final LayerNorm) unchanged;
+  \item drop the 1000-class head and replace it with a new, zero-initialised $192\times10$ linear layer (the only new parameters);
+  \item keep the position embeddings as they are, since we fine-tune at the pre-training resolution (224\,px, $14\times14$ grid).
+\end{itemize}
+With the new head untrained the model is at chance level (10\%); training adapts it to CIFAR-10.
+
+\subsection{Data and preprocessing}
+CIFAR-10 contains $32\times32$ colour images in 10 classes. The official 50\,000 training images are split
+(stratified, fixed seed) into 45\,000 for training and 5\,000 (500 per class) for validation; the official 10\,000
+test images are used only for the final evaluation. Training augmentation is a random crop with 4\,px reflect padding
+plus horizontal flip. Inside the model, images are bilinearly upsampled from $32\times32$ to $224\times224$ and scaled
+to $[-1,1]$, the normalisation the AugReg weights expect.
+
+\subsection{Two transfer strategies}
+\begin{description}
+  \item[Linear probe.] The whole pretrained backbone is frozen; only the new head and the final LayerNorm are trained
+  (2\,314 trainable parameters). This measures how good the ImageNet features are for CIFAR-10 as they are.
+  \item[Full fine-tuning.] All 5.53\,M parameters are trained, so the backbone can adapt to the new domain
+  (upsampled $32\times32$ images look very different from ImageNet photographs).
+\end{description}
+Both use the paper's recipe: SGD with momentum 0.9, no weight decay, base learning rate $0.01\cdot\frac{64}{512}=1.25\times10^{-3}$
+(linear scaling of the paper's batch-512 value), linear warm-up over 500 steps followed by cosine decay, batch size 64,
+3 epochs (704 steps/epoch), mixed precision (FP16). The checkpoint with the best validation accuracy is kept.
+Training ran on an NVIDIA RTX 3050 Laptop GPU (4\,GB VRAM).
+
+\paragraph{Learning-rate check for the linear probe.} Because only a freshly initialised head is trained, we also
+tried a 40$\times$ larger learning rate ($0.05$). It was worse (91.4\% vs.\ 92.3\% clean test accuracy; the training
+loss stayed high until the cosine schedule reduced the rate), so the paper's default was kept.
+
+\subsection{Training results}
+\begin{table}[h]
+\centering
+\caption{ViT-Ti/16 training on CIFAR-10 (validation accuracy after each epoch).}
+\label{tab:train}
+\begin{tabular}{lccccc}
+\toprule
+Strategy & Trainable params & Epoch 1 & Epoch 2 & Epoch 3 & Train time \\
+\midrule
+Linear probe   & 2\,314       & 91.4\% & 92.4\% & 92.4\% & 5.1 min \\
+Full fine-tune & 5\,526\,346  & 95.3\% & 96.5\% & 96.9\% & 6.4 min \\
+\bottomrule
+\end{tabular}
+\end{table}
+Full fine-tuning processed about 353 images/s and used 1.76\,GB of VRAM; the linear probe reached about 950 images/s
+(no backward pass through the backbone) with 0.53\,GB of VRAM. Some linear-probe epochs were slowed down by other load on
+the laptop, so its wall-clock time is only indicative.
+
+\section{Experiments}
+
+\subsection{Test conditions}
+Every model is evaluated on the 10\,000 test images under seven conditions (Figure~\ref{fig:conditions}):
+\begin{itemize}
+  \item \textbf{clean} colour images;
+  \item \textbf{grayscale} (luminance $0.299R+0.587G+0.114B$ copied to all three channels);
+  \item \textbf{Gaussian noise} with $\sigma\in\{0.02, 0.05, 0.1, 0.2\}$ added to pixels in $[0,1]$, then clipped; the noise is seeded per image, so every model sees exactly the same noisy images;
+  \item \textbf{occlusion}: a black $10\times10$ square in the centre of the $32\times32$ image, covering $100/1024=9.8\%$ of the area (applied before upsampling).
+\end{itemize}
+None of these perturbations is used during training.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{conditions_grid.jpg}
+\caption{The first test image of every class under each test condition, shown at the native $32\times32$ resolution.}
+\label{fig:conditions}
+\end{figure}
+
+\subsection{ResNet-18 baseline}
+As a convolutional baseline we trained a ResNet-18 adapted to CIFAR-10 (11.17\,M parameters, $3\times3$ stem for
+$32\times32$ input) \emph{from scratch}, i.e.\ without any pretraining: SGD with momentum 0.9, learning rate 0.1,
+weight decay $5\cdot10^{-4}$, 5 epochs, on the laptop CPU (about 54 images/s, roughly 14 min per epoch, 69 min in
+total). It reached 71.7\% validation accuracy after 5 epochs and was still improving, so it is under-trained compared with the
+usual 90\%+ that ResNet-18 reaches on CIFAR-10 after many more epochs.
+
+\subsection{Results: ViT vs.\ ResNet}
+\begin{table}[h]
+\centering
+\caption{Comparison on the CIFAR-10 test set (accuracy, \%). Training time is wall-clock; the ResNet was trained on CPU and the
+ViT models on GPU, so times are not directly comparable.}
+\label{tab:compare}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lccc}
+\toprule
+ & ResNet-18 & ViT-Ti/16 & ViT-Ti/16 \\
+ & (scratch) & linear probe & full fine-tune \\
+\midrule
+Pretraining              & none        & IN-21k $\to$ IN-1k & IN-21k $\to$ IN-1k \\
+Total parameters         & 11.17\,M    & 5.53\,M     & 5.53\,M \\
+Trainable parameters     & 11.17\,M    & 2\,314      & 5.53\,M \\
+Input resolution         & 32\,px      & 224\,px     & 224\,px \\
+Epochs                   & 5           & 3           & 3 \\
+Hardware                 & CPU         & RTX 3050    & RTX 3050 \\
+Training time            & 69 min      & 5.1 min     & 6.4 min \\
+Best validation accuracy & 71.7        & 92.4        & 96.9 \\
+\midrule
+Clean (colour)           & 72.5        & 92.3        & \textbf{97.4} \\
+Grayscale                & 66.9        & 77.3        & \textbf{89.5} \\
+Noise $\sigma=0.02$      & 71.5        & 87.4        & \textbf{96.0} \\
+Noise $\sigma=0.05$      & 57.1        & 68.3        & \textbf{85.4} \\
+Noise $\sigma=0.1$       & 29.0        & 33.9        & \textbf{47.2} \\
+Noise $\sigma=0.2$       & 13.5        & 13.8        & \textbf{15.6} \\
+Occlusion (9.8\% centre) & --          & 78.6        & \textbf{87.1} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Clean accuracy.} Transfer learning dominates: the frozen ImageNet features plus a linear classifier
+(2\,314 trained parameters) already beat the ResNet-18 trained from scratch by about 20 points, and full fine-tuning
+adds another 5 points (97.4\%), in roughly one tenth of the training time. This is the paper's central claim in
+practice: without its pretraining the ViT would need far more data and epochs (it lacks the CNN's inductive biases),
+but with large-scale pretraining it transfers extremely well to a small dataset.
+
+\paragraph{Grayscale.} All models lose accuracy without colour; the drop is 5.6 points for the ResNet, 15 for the
+linear probe and 7.9 for the fine-tuned ViT. The linear probe relies most on colour because it can only re-weight
+features learned on ImageNet colour photos; fine-tuning makes the backbone less dependent on them.
+
+\paragraph{Gaussian noise.} Light noise ($\sigma=0.02$) barely affects the fine-tuned ViT ($-1.4$ points) but costs
+the linear probe 5 points. At $\sigma=0.05$ the fine-tuned ViT still holds 85\%, while the other two fall to 57--68\%.
+From $\sigma=0.1$ on all three models break down, and at $\sigma=0.2$ they are close to chance (10\%). Note that
+upsampling $32\to224$ px spreads each noisy pixel over a $7\times7$ block, so the ViT sees large, blocky noise
+patterns rather than fine-grained noise. None of the models was trained with noise augmentation.
+
+\subsection{Occlusion experiment}
+For the occlusion test we re-evaluated the two saved ViT checkpoints (no retraining) with a black $10\times10$ square in
+the image centre. The ResNet-18 checkpoint was not available for this experiment, so it is missing from the table.
+
+\begin{table}[h]
+\centering
+\caption{Effect of the central black square (9.8\% of the image) on the ViT-Ti/16 models.}
+\label{tab:occ}
+\begin{tabular}{lcccc}
+\toprule
+Model & Clean & Occluded & Drop & Largest per-class drops \\
+\midrule
+Linear probe   & 92.3\% & 78.6\% & $-13.7$ & dog $-29$, automobile $-27$, bird $-17$ \\
+Full fine-tune & 97.4\% & 87.1\% & $-10.3$ & dog $-27$, deer $-16$, frog $-14$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The fine-tuned model is more robust in absolute and relative terms. The confusion matrices show where the errors
+go: the black square pushes predictions towards \emph{truck} and \emph{cat}. \emph{Automobile}$\to$\emph{truck}
+(282 test images for the linear probe, 126 for the fine-tuned model) suggests the dark block is read like a truck's
+cargo box or windows, and \emph{dog}$\to$\emph{cat} (310 and 246 images) happens when the face, typically in the
+centre of CIFAR images, is hidden. Truck accuracy even rises slightly. Both models therefore rely heavily on the
+centre of the object and have learned a ``dark central blob $\to$ truck'' shortcut, which fine-tuning reduces but does
+not remove. Figure~\ref{fig:occ} shows examples.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{occlusion_examples.png}
+\caption{Occluded test images with the true label and the predictions of the linear probe and the fully fine-tuned ViT.}
+\label{fig:occ}
+\end{figure}
+
+\section{Conclusion}
+A small pretrained Vision Transformer (ViT-Ti/16, 5.5\,M parameters) fine-tuned for only 3 epochs reaches 97.4\% on
+CIFAR-10, far above a ResNet-18 trained from scratch for 5 epochs (72.5\%), with less than a tenth of the training time.
+Even a linear probe on frozen features reaches 92.3\%. Fine-tuning the whole backbone is consistently better than
+the linear probe, not only on clean images but also under grayscale conversion, Gaussian noise and central occlusion.
+All models, however, collapse under strong noise ($\sigma\geq0.1$), and the occlusion experiment reveals a reliance on
+the image centre and a colour/shape shortcut towards the \emph{truck} class. Training with noise and occlusion
+augmentation (e.g.\ Cutout/Random Erasing) would be the natural next step.
+
+\end{document}
