@@ -1,0 +1,11 @@
+Class,Accuracy (%)
+airplane,65.60000000000001
+automobile,94.0
+bird,48.0
+cat,53.5
+deer,72.89999999999999
+dog,78.4
+frog,72.39999999999999
+horse,76.3
+ship,86.2
+truck,77.8
