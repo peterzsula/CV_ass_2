@@ -1,2 +1,4 @@
 cifar-10-batches-py/
 __pycache__/
+*.log
+.DS_Store

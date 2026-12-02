@@ -1,7 +1,0 @@
-Approach,Variant,Clean acc (%),Occluded acc (%),Drop (pts),Retained (%),Params (M),Trainable params,GFLOPs / img,Input px,Train time (min),Epochs,Train hardware
-ResNet-18,"scratch (5 ep, 32px)",72.51,51.69,-20.820000000000007,71.28671907323127,11.173962,11173962.0,1.11084544,32.0,69.12,5,Mac CPU (8 thr)
-ResNet-18,external pretrained ckpt (224px),93.11,62.13,-30.979999999999997,66.72752658146278,11.181642,11181642.0,3.627132928,224.0,,142,n/a (not trained by us)
-EfficientNet-B0,"ImageNet-1k, linear probe",80.65,62.5,-18.150000000000006,77.49535027898325,4.020358,12810.0,0.769095104,224.0,3.11,5,Colab T4
-EfficientNet-B0,"ImageNet-1k, full fine-tune",96.97,83.2,-13.769999999999996,85.79973187583789,4.020358,4020358.0,0.769095104,224.0,15.52,8,Colab T4
-ViT-Ti/16,"IN-21k, linear probe",92.34,78.63,-13.710000000000008,85.15269655620533,5.526346,2314.0,2.50698624,224.0,5.1,3,RTX 3050 laptop
-ViT-Ti/16,"IN-21k, full fine-tune",97.41,87.09,-10.319999999999993,89.40560517400678,5.526346,5526346.0,2.50698624,224.0,6.38,3,RTX 3050 laptop
