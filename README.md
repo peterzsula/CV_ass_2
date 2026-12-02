@@ -41,8 +41,6 @@ checkpoints/              trained weights (*_best.pt) + external best_model.pth
 results/                  one JSON per run: metrics per condition, confusion matrices, cost, training history
 figures_vit5ep/           figures for the 5-epoch ViT runs
 fingers/                  figures used in the presentation
-report_v3/                LaTeX report (main.tex) + figures/
-Second Assignment.pdf     assignment text
 ```
 
 ## Setup
