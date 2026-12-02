@@ -1,3 +1,6 @@
+# GitHub repo:
+https://github.com/peterzsula/CV_ass_2
+
 # CV Assignment 2: CIFAR-10 robustness (ResNet-18, EfficientNet-B0, ViT-Ti/16)
 
 This project compares three image classifiers on CIFAR-10: one CNN trained from scratch, one pretrained CNN, and one pretrained Vision Transformer. Each model is tested on clean images, grayscale images, images with Gaussian noise, and images with a black square covering the centre.
