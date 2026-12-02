@@ -1,0 +1,8 @@
+Condition,Frozen Acc (%),Fine-tune Acc (%)
+color_sigma0.0,92.34,97.41
+gray_sigma0.0,77.3,89.47
+color_sigma0.02,87.38,95.98
+color_sigma0.05,68.31,85.39
+color_sigma0.1,33.92,47.17
+color_sigma0.2,13.81,15.559999999999999
+occluded_sigma0.0,78.63,87.09
